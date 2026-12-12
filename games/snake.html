@@ -21,7 +21,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#04222e;
 #flash.on{opacity:1;transition:opacity .04s}
 #ui{position:fixed;inset:0;z-index:5;pointer-events:none}
 .panel{background:var(--glass);backdrop-filter:blur(12px) saturate(1.2);-webkit-backdrop-filter:blur(12px) saturate(1.2);border:1px solid rgba(255,255,255,.22);border-radius:18px;box-shadow:0 8px 28px rgba(0,0,0,.28)}
-#topbar{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#topbar{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
 #scorePanel{display:flex;align-items:center;gap:18px;padding:8px 18px;color:#fff}
 #scorePanel .col{text-align:center;min-width:52px}
 #scorePanel .lbl{font-size:10px;letter-spacing:.16em;opacity:.75;font-weight:700}
@@ -29,9 +29,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#04222e;
 #bestVal{font-size:15px;font-weight:700;opacity:.9;line-height:1.5}
 #scoreVal.pop{animation:pop .34s ease}
 @keyframes pop{45%{transform:scale(1.4);color:#ffe27a}}
-#topBtns{display:flex;gap:8px}
+#topBtns{display:flex;gap:8px;margin-left:auto}
 #topBtns .dbg{display:none} /* blast demos live in the gear dropdown + B/O/P keys */
-#leftGroup{display:flex;gap:8px;align-items:stretch}
+#leftGroup{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;min-width:0}
 #applePanel{display:flex;align-items:center;gap:7px;padding:8px 14px;color:#fff;font-weight:800}
 #applePanel .acount{font-size:17px}
 #appleVal{font-size:21px;text-shadow:0 2px 6px rgba(0,0,0,.35)}
@@ -47,6 +47,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#04222e;
 .gbtn{pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font-size:19px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.25);transition:transform .1s ease,background .2s;-webkit-tap-highlight-color:transparent}
 .gbtn:active{transform:scale(.9);background:rgba(8,22,34,.72)}
 #islandTag{position:absolute;top:calc(66px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:5px 16px;color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.12em;opacity:.85;pointer-events:none;white-space:nowrap}
+/* pause indicator: a small top badge, no overlay, no blur - top is set in JS below the topbar */
+#pausedTag{position:fixed;top:66px;left:50%;transform:translateX(-50%);padding:9px 22px;color:#fff;font-size:13px;font-weight:800;letter-spacing:.2em;opacity:.95;pointer-events:none;white-space:nowrap;display:none;z-index:6}
+#pausedTag.on{display:block}
 /* D-pad */
 #dpad{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:min(46vw,200px);aspect-ratio:1;display:none;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:6px;pointer-events:none;opacity:.95;transition:opacity .4s}
 #dpad.faded{opacity:.4}
@@ -93,6 +96,8 @@ body.touch #swipeHint{display:block}
  .overlay{padding:10px}.controls-hint{margin-top:10px}.final b{font-size:26px}.final{margin-bottom:12px}
  #dpad{width:min(38vw,150px)}
 }
+/* phone-portrait overrides: kept last so they win the cascade over the base rules above */
+@media (max-width:600px){.gbtn{width:40px;height:40px;font-size:17px}#topBtns{gap:6px}#islandTag{display:none}}
 </style>
 </head>
 <body>
@@ -151,16 +156,7 @@ body.touch #swipeHint{display:block}
   </div>
 </div>
 
-<div id="pauseOverlay" class="overlay hidden">
-  <div class="overlay-inner">
-    <h2>⏸ PAUSED</h2>
-    <div class="btn-row">
-      <button class="big-btn" id="resumeBtn">RESUME</button>
-      <button class="ghost-btn" id="pauseRestart">↻ Restart</button>
-      <button class="ghost-btn" id="pauseIslands">🏝️ Islands</button>
-    </div>
-  </div>
-</div>
+<div id="pausedTag" class="panel">⏸&nbsp; PAUSED</div>
 
 <div id="overOverlay" class="overlay hidden">
   <div class="overlay-inner">
@@ -1638,7 +1634,9 @@ function startGame(){
   clearGore();
   spawnFruit();
   updateScoreUI(false);
-  hide($('startOverlay')); hide($('pauseOverlay')); hide($('overOverlay')); hide($('islandModal')); hide($('winOverlay'));
+  hide($('startOverlay')); hide($('overOverlay')); hide($('islandModal')); hide($('winOverlay'));
+  const pauseBadge = $('pausedTag'); if (pauseBadge) pauseBadge.classList.remove('on');
+  const islandTagEl = $('islandTag'); if (islandTagEl) islandTagEl.style.display = '';
   const gm = document.getElementById('gearMenu'); if (gm) gm.classList.remove('open');
   document.querySelectorAll('.confetti').forEach(el => el.remove());
   $('btnPause').textContent = '⏸️';
@@ -1653,8 +1651,9 @@ function togglePause(){ if (state === 'playing') pauseGame(); else if (state ===
 
 /* Death-demo triggers: B = snake explosion, O = atomic blast, P = planet blast */
 function debugExplode(){
-  if (state !== 'playing' && state !== 'over') return;
+  if (state !== 'playing' && state !== 'over' && state !== 'paused') return;
   if (CINE.active) return;
+  if (state === 'paused') clearPauseUI(); // the demo takes over the frozen scene
   hide($('overOverlay'));
   state = 'over';
   S.dead = true;
@@ -1670,15 +1669,41 @@ function debugExplode(){
   W.menuTimer = setTimeout(() => { if (state === 'over' && !CINE.active) showBlastPrompt(); }, 3200);
 }
 function debugNuke(planet){
-  if (state !== 'playing' && state !== 'over') return;
+  if (state !== 'playing' && state !== 'over' && state !== 'paused') return;
   if (CINE.active) return;
+  if (state === 'paused') clearPauseUI(); // the demo takes over the frozen scene
   hide($('overOverlay'));
   state = 'over';
   S.dead = true;
   startNukeCinematic(planet);
 }
-function pauseGame(){ if (state !== 'playing') return; state = 'paused'; show($('pauseOverlay')); $('btnPause').textContent = '▶️'; }
-function resumeGame(){ if (state !== 'paused') return; state = 'playing'; hide($('pauseOverlay')); $('btnPause').textContent = '⏸️'; clock.getDelta(); }
+// tears down the paused-state visuals: badge off, island tag back, button reset
+function clearPauseUI(){
+  const badge = $('pausedTag'); if (badge) badge.classList.remove('on');
+  const it = $('islandTag'); if (it) it.style.display = '';
+  $('btnPause').textContent = '⏸️';
+}
+// pause simply freezes the run - no overlay, no blur: a small ⏸ badge takes the
+// island tag's spot at the top, the pause button itself flips to ▶, and the
+// badge is parked just below the topbar so it never collides with wrapped rows
+function pauseGame(){
+  if (state !== 'playing') return;
+  state = 'paused';
+  const badge = $('pausedTag');
+  if (badge) {
+    const tb = $('topbar').getBoundingClientRect();
+    badge.style.top = Math.round(tb.bottom + 10) + 'px';
+    badge.classList.add('on');
+  }
+  const it = $('islandTag'); if (it) it.style.display = 'none';
+  $('btnPause').textContent = '▶️';
+}
+function resumeGame(){
+  if (state !== 'paused') return;
+  state = 'playing';
+  clearPauseUI();
+  clock.getDelta();
+}
 
 function gameOver(){
   state = 'over';
@@ -2404,9 +2429,11 @@ function updatePlanetNuke(dt, t){
     N.flashDone = true;
     N.flashT = t;
     whiteFlash();
+    // the blaze, the drifting debris and the cosmo-snake's sad slump all still
+    // have scenes to play - let them finish before nudging (8s after the whiteout)
     setTimeout(() => {
       if (state === 'over' && CINE.active && W.nuke.active && !W.nuke.menuShown) showContinuePrompt();
-    }, 4000);
+    }, 8000);
   }
 }
 
@@ -2741,22 +2768,18 @@ function bindUI(){
   $('btnSound').addEventListener('click', toggleSound);
   $('btnIslands').addEventListener('click', () => { Sound.ensure(); Sound.click(); show($('islandModal')); });
   // gear dropdown: the blast demos, tucked out of the way next to restart
-  $('btnGear').addEventListener('click', () => { Sound.ensure(); Sound.click(); $('gearMenu').classList.toggle('open'); });
+  $('btnGear').addEventListener('click', () => { Sound.ensure(); Sound.click(); const gm = $('gearMenu'); if (!gm.classList.contains('open')) { const r = $('btnGear').getBoundingClientRect(); gm.style.top = Math.round(r.bottom + 8) + 'px'; } gm.classList.toggle('open'); });
   $('gmBoom').addEventListener('click', () => { Sound.ensure(); Sound.click(); $('gearMenu').classList.remove('open'); debugExplode(); });
   $('gmNuke').addEventListener('click', () => { Sound.ensure(); Sound.click(); $('gearMenu').classList.remove('open'); debugNuke(false); });
   $('gmPlanet').addEventListener('click', () => { Sound.ensure(); Sound.click(); $('gearMenu').classList.remove('open'); debugNuke(true); });
   $('btnDbgBoom').addEventListener('click', () => { Sound.ensure(); debugExplode(); });
   $('btnDbgNuke').addEventListener('click', () => { Sound.ensure(); debugNuke(false); });
   $('btnDbgPlanet').addEventListener('click', () => { Sound.ensure(); debugNuke(true); });
-  $('resumeBtn').addEventListener('click', () => { Sound.click(); resumeGame(); });
-  $('pauseRestart').addEventListener('click', () => { Sound.click(); startGame(); });
-  $('pauseIslands').addEventListener('click', () => { Sound.click(); hide($('pauseOverlay')); show($('islandModal')); });
   $('overIslands').addEventListener('click', () => { Sound.click(); hide($('overOverlay')); show($('islandModal')); });
   $('modalClose').addEventListener('click', () => {
     Sound.click();
     hide($('islandModal'));
-    if (state === 'paused') show($('pauseOverlay'));
-    else if (state === 'over') show($('overOverlay'));
+    if (state === 'over') show($('overOverlay'));
   });
   $('btnSound').textContent = Sound.on ? '🔊' : '🔇';
   if (coarse) document.body.classList.add('touch');
